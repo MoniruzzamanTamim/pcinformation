@@ -1,4 +1,6 @@
-# CPUZX-PY
+# pcinformation
+
+## CPUZX-PY
 
 A Windows system information app for monitoring hardware, displays, storage, and network adapters.
 
