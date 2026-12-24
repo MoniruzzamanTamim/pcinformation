@@ -1,64 +1,60 @@
 # pcinformation
 
 ## CPUZX-PY
+হার্ডওয়্যার, ডিসপ্লে, স্টোরেজ এবং নেটওয়ার্ক অ্যাডাপ্টার মনিটর করার জন্য একটি Windows সিস্টেম ইনফরমেশন অ্যাপ।
 
-A Windows system information app for monitoring hardware, displays, storage, and network adapters.
-
-## Run from source
-
-1. Install Python and the dependencies:
-
-   ```powershell
-   python -m pip install -r requirements.txt
-   ```
-
-2. Start the app:
-
-   ```powershell
-   python main.py
-   ```
-
-## Build the Windows executable
-
-From the project directory, run:
-
-```powershell
-python -m PyInstaller --noconfirm --clean --onefile --windowed --name CPUZX-PY --collect-all customtkinter --add-data "Image;Image" main.py
+## সোর্স কোড থেকে চালানো (Run from source)
+1. Python এবং প্রয়োজনীয় ডিপেন্ডেন্সিগুলো ইনস্টল করুন:
+```bash
+python -m pip install -r requirements.txt
+```
+2. অ্যাপটি চালু করুন:
+```bash
+python main.py
 ```
 
-The executable is written to `dist\CPUZX-PY.exe`. Run it on Windows; administrator permission is requested for drive health details.
+## Windows এক্সিকিউটেবল (EXE) তৈরি করা
+প্রজেক্ট ডিরেক্টরি থেকে নিচের কমান্ডটি চালান:
+```bash
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name CPUZX-PY --collect-all customtkinter --add-data "Image;Image" main.py
+```
+এক্সিকিউটেবল ফাইলটি `dist\CPUZX-PY.exe` লোকেশনে তৈরি হবে। এটি Windows-এ চালান; ড্রাইভের হেলথ ডিটেইলস দেখার জন্য অ্যাপটি অ্যাডমিনিস্ট্রেটর পারমিশন চাইবে।
 
-## Automatic updates
+## অটোমেটিক আপডেট (Automatic updates)
+প্যাকেজ করা অ্যাপটি চালু হওয়ার সময় ব্যাকগ্রাউন্ডে GitHub Releases চেক করে। ইনস্টল করা এবং সর্বশেষ ভার্সন দেখতে সাইডবারের **Updates** অথবা টপ-বারের **Update** বাটনে ক্লিক করুন। আপনি **Download and restart** বাটনে ক্লিক করলেই কেবল অ্যাপটি আপডেট ডাউনলোড করবে। পুরোনো EXE রিপ্লেস ও রিস্টার্ট করার আগে এটি GitHub-এর SHA-256 asset digest দিয়ে ডাউনলোডটি ভেরিফাই করে নেয়।
 
-The packaged app checks GitHub Releases in the background when it starts. Open **Updates** from the sidebar or the top-bar **Update** button to see the installed/latest version. The app only downloads an update after you click **Download and restart**. It verifies the download against GitHub's SHA-256 asset digest before replacing the EXE and restarting.
+আপডেটারটি কাজ করার জন্য একটি পাবলিশড স্টেবল (stable) GitHub Release থাকা আবশ্যক, যেখানে অ্যাসেটের নাম হুবহু `CPUZX-PY.exe` হতে হবে এবং GitHub SHA-256 digest থাকতে হবে। চেক বা ডাউনলোড ব্যর্থ হলে Updates পেজে এরর দেখাবে এবং সেখান থেকে রিলিজ পেজে যাওয়ার লিংক পাওয়া যাবে। Python সোর্স থেকে চালালে রিলিজ চেক করা যায়, কিন্তু Python ইন্টারপ্রেটার রিপ্লেস করা যায় না; তাই আপডেটগুলো প্যাকেজ করা EXE থেকেই অ্যাপ্লাই করতে হয়।
 
-The updater requires a published stable GitHub Release with an asset named exactly `CPUZX-PY.exe` and a GitHub SHA-256 digest. If the check or download fails, the Updates page shows the error; the release page is also available there. Running from Python source can check releases but cannot replace the Python interpreter; apply updates from the packaged EXE.
+## কোড আপডেট রিলিজ করার নিয়ম (Releasing a code update)
+শুধু GitHub-এ সোর্স কোড পুশ করলে ইউজারদের কাছে থাকা পুরোনো EXE ফাইল আপডেট **হয় না**। ইনস্টল করা ইউজারদের কাছে আপডেট পৌঁছাতে তৈরি করা নতুন EXE দিয়ে GitHub Release পাবলিশ করতে হবে।
 
-## Releasing a code update
+1. **কোড ও ভার্সন পরিবর্তন:** কোডের পরিবর্তনগুলো করে সেভ করুন। বিল্ড করার আগে `ui\updater.py` ফাইলটি ওপেন করে `APP_VERSION`-এর মান পরবর্তী ভার্সনে পরিবর্তন করুন (যেমন: `1.0.1`)। প্রতি রিলিজের জন্য অবশ্যই নতুন ভার্সন নম্বর ব্যবহার করুন।
 
-Pushing source code to GitHub does **not** update existing EXE files. Publish a new GitHub Release with the built EXE so installed users can receive it in the app.
+2. **পরিবর্তনগুলো টেস্ট করা:** প্রজেক্ট ডিরেক্টরি থেকে নিচের কমান্ডগুলো চালিয়ে টেস্ট করুন:
+```bash
+python -m unittest discover -s tests
+python main.py
+```
 
-1. Make and save the code changes. Before building, open `ui\updater.py` and change `APP_VERSION` to the next version, for example `1.0.1`. Use a new version for every release.
-2. Test the changes from the project directory:
+3. **নতুন Windows EXE তৈরি করা:**
+```bash
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name CPUZX-PY --collect-all customtkinter --add-data "Image;Image" main.py
+```
+নিশ্চিত হয়ে নিন যে `dist\CPUZX-PY.exe` ফাইলটি তৈরি হয়েছে এবং Windows-এ সঠিকভাবে ওপেন হচ্ছে।
 
-   ```powershell
-   python -m unittest discover -s tests
-   python main.py
-   ```
+4. **সোর্স কোড GitHub-এ পুশ করা:** শুধুমাত্র কোডের পরিবর্তনগুলো (`main.py`, `ui\updater.py` ইত্যাদি) VS Code বা টার্মিনাল থেকে `commit` করে GitHub রিপোজিটরির `main` ব্রাঞ্চে `push` করুন। *(মনে রাখবেন: `dist\CPUZX-PY.exe` ফাইলটি `git push` দিয়ে আপলোড করবেন না।)*
 
-3. Build the Windows EXE:
+5. **রিলিজ ড্রাফট করা:** ব্রাউজারে GitHub-এ আপনার রিপোজিটরির **Releases** পেজ ওপেন করুন এবং **Draft a new release**-এ ক্লিক করুন।
 
-   ```powershell
-   python -m PyInstaller --noconfirm --clean --onefile --windowed --name CPUZX-PY --collect-all customtkinter --add-data "Image;Image" main.py
-   ```
+6. **ট্যাগ (Tag) তৈরি করা:** অ্যাপের ভার্সনের সাথে মিলিয়ে সামনে `v` যোগ করে একটি ট্যাগ তৈরি করুন (যেমন: `v1.0.1`), এবং টার্গেট হিসেবে আপডেট করা `main` ব্রাঞ্চ সিলেক্ট করুন।
 
-   Confirm that `dist\CPUZX-PY.exe` exists and opens on Windows.
+7. **রিলিজ নোট ও EXE ফাইল আপলোড করা (গুরুত্বপূর্ণ):**
+   * রিলিজ নোট (Release notes) লিখুন (এই ভার্সনে কী কী পরিবর্তন হয়েছে)।
+   * এরপর আপনার পিসির প্রজেক্ট ফোল্ডারের ভেতরে থাকা **`dist\CPUZX-PY.exe`** ফাইলটি মাউস দিয়ে টেনে (drag & drop) **Attach binaries** বক্সে আপলোড করুন।
+   * **ফাইলের নাম হুবহু `CPUZX-PY.exe` রাখতে হবে, কোনোভাবেই পরিবর্তন করা যাবে না।** নাম পরিবর্তন করলে অ্যাপের অটো-আপডেটার নতুন আপডেট খুঁজে পাবে না বা ডাউনলোড করবে না।
 
-4. Commit and push the source changes to the GitHub repository's `main` branch.
-5. On GitHub, open the repository's **Releases** page and choose **Draft a new release**.
-6. Create a tag that matches the app version, including the `v` prefix (for example, `v1.0.1`), and target the updated `main` branch.
-7. Add release notes, then upload `dist\CPUZX-PY.exe`. Keep the uploaded filename exactly `CPUZX-PY.exe`.
-8. Publish the release. Confirm the release is not marked as a pre-release and that the asset has a SHA-256 digest. The updater intentionally refuses assets without that digest.
-9. Open the published release and verify that the tag, version, and EXE are correct. Users on an older packaged version will see the update on their next background check; they can open **Updates** and choose **Download and restart**.
+8. **রিলিজ পাবলিশ করা:** রিলিজটি পাবলিশ করুন। নিশ্চিত করুন যে রিলিজটি **pre-release** হিসেবে মার্ক করা নেই এবং আপলোড করা অ্যাসেটটির সাথে **SHA-256 digest** যুক্ত হয়েছে। ডাইজেস্ট না থাকলে আপডেটারটি নিরাপত্তার জন্য ফাইলটি গ্রহণ করবে না।
 
-Always publish the source changes and the matching EXE release. Users only receive the update after the GitHub Release is published; a normal code push by itself is not enough.
+9. **যাচাই করা:** পাবলিশ করা রিলিজ পেজটি ওপেন করে ট্যাগ, ভার্সন এবং EXE ফাইলটি সঠিক আছে কি না তা যাচাই করুন। পুরোনো ভার্সন ব্যবহারকারীরা পরবর্তী ব্যাকগ্রাউন্ড চেকে আপডেটটি দেখতে পাবেন এবং **Updates** পেজ থেকে **Download and restart** সিলেক্ট করে আপডেট করে নিতে পারবেন।
+
+> **মনে রাখবেন:** সর্বদা সোর্স কোডের পরিবর্তন এবং তার সাথে মিল রেখে নতুন EXE রিলিজ—দুটিই একসাথে পাবলিশ করুন। সাধারণ কোড পুশ যথেষ্ট নয়; কেবল GitHub Release পাবলিশ করলেই ইউজাররা আপডেট পাবেন।
