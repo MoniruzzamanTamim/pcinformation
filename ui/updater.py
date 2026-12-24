@@ -290,3 +290,4 @@ finally {
         if script_path.exists():
             script_path.unlink()
         raise UpdateError(f"Could not start the updater: {exc}") from exc
+

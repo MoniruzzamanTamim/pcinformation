@@ -1831,7 +1831,7 @@ class HardwareApp(ctk.CTk):
         ctk.CTkLabel(
             bio_card,
             text=(
-                "Hi, I’m MD. Moniruzzaman Tamim, a Network Engineer and NOC Executive "
+                "Hi, I’m MD. Moniruzzaman Tamim, a Network Engineer "
                 "with over 4 years of experience in ISP network operations and client support. "
                 "Currently working at X-Press Technologies Limited, I manage core routers, "
                 "switches, OLTs, and multi-POP routing (BGP, OSPF, VLANs, and CGNAT). "
