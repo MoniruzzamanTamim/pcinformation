@@ -9,11 +9,14 @@ import webbrowser
 import customtkinter as ctk
 from PIL import Image, ImageOps
 from collectors import collect_system_info, format_uptime
+from collectors.security_info import WindowsSecurityStatus, collect_windows_security_status
 from ui.dashboard import DashboardView
 from ui.network import NetworkView
 from ui.top_bar import TopTelemetryBar
 from ui.update_view import UpdateView
+from ui.security_view import SecurityOverviewView
 from ui.updater import (
+    APP_VERSION,
     ReleaseInfo,
     UpdateError,
     download_release_asset,
@@ -41,6 +44,7 @@ class HardwareApp(ctk.CTk):
         self._update_checking = False
         self._update_installing = False
         self._update_view: UpdateView | None = None
+        self._security_view: SecurityOverviewView | None = None
         self._startup_update_failure = (
             read_update_failure(Path(sys.executable))
             if getattr(sys, "frozen", False)
@@ -361,6 +365,7 @@ class HardwareApp(ctk.CTk):
 
     def _clear_content(self) -> None:
         self._update_view = None
+        self._security_view = None
         for widget in self.content.winfo_children():
             widget.destroy()
 
@@ -369,6 +374,135 @@ class HardwareApp(ctk.CTk):
         if size_gb >= 1024:
             return f"{size_gb / 1024:.2f} TB"
         return f"{size_gb:.2f} GB"
+
+    def _render_app_overview(self) -> None:
+        card = ctk.CTkFrame(
+            self.content,
+            fg_color="#141820",
+            corner_radius=8,
+            border_width=1,
+            border_color="#374151",
+        )
+        card.pack(fill="x", padx=10, pady=6)
+        ctk.CTkLabel(
+            card,
+            text="App Overview",
+            font=ctk.CTkFont(size=16, weight="bold"),
+            text_color="#F8FAFC",
+        ).pack(anchor="w", padx=16, pady=(14, 6))
+        ctk.CTkLabel(
+            card,
+            text=f"CPUZX-PY version: v{APP_VERSION}",
+            font=ctk.CTkFont(size=13, weight="bold"),
+            text_color="#38BDF8",
+        ).pack(anchor="w", padx=16, pady=(0, 6))
+        ctk.CTkLabel(
+            card,
+            text=(
+                "A Windows desktop utility for viewing CPU, memory, displays, network "
+                "adapters, storage, and drive health. Hardware details are collected and "
+                "shown locally; the optional JSON report may contain device identifiers "
+                "and network addresses."
+            ),
+            font=ctk.CTkFont(size=12),
+            text_color="#CBD5E1",
+            wraplength=850,
+            justify="left",
+        ).pack(anchor="w", padx=16, pady=(0, 14))
+
+    def _render_app_security_notes(self) -> None:
+        card = ctk.CTkFrame(
+            self.content,
+            fg_color="#141820",
+            corner_radius=8,
+            border_width=1,
+            border_color="#374151",
+        )
+        card.pack(fill="x", padx=10, pady=6)
+        ctk.CTkLabel(
+            card,
+            text="App Security Review",
+            font=ctk.CTkFont(size=16, weight="bold"),
+            text_color="#F8FAFC",
+        ).pack(anchor="w", padx=16, pady=(14, 6))
+        ctk.CTkLabel(
+            card,
+            text="Known security considerations (not a full vulnerability scan):",
+            font=ctk.CTkFont(size=11, weight="bold"),
+            text_color="#FBBF24",
+        ).pack(anchor="w", padx=16, pady=(0, 5))
+
+        notes = [
+            (
+                "Administrator access",
+                "The app requests Administrator permission at startup for drive-health details "
+                "and then runs with elevated permissions.",
+            ),
+            (
+                "Updates",
+                "The updater checks GitHub over HTTPS and verifies the release asset's SHA-256 "
+                "digest. It does not independently verify a publisher code-signing signature.",
+            ),
+            (
+                "Data privacy",
+                "Hardware data is not uploaded by the app. Exported JSON can contain serial "
+                "numbers, MAC addresses, and IP addresses; share it carefully.",
+            ),
+        ]
+        for label, description in notes:
+            row = ctk.CTkFrame(card, fg_color="transparent")
+            row.pack(fill="x", padx=16, pady=3)
+            ctk.CTkLabel(
+                row,
+                text=f"{label}:",
+                width=145,
+                anchor="w",
+                text_color="#94A3B8",
+            ).pack(side="left", anchor="n")
+            ctk.CTkLabel(
+                row,
+                text=description,
+                anchor="w",
+                text_color="#CBD5E1",
+                wraplength=680,
+                justify="left",
+            ).pack(side="left", fill="x", expand=True)
+        ctk.CTkLabel(
+            card,
+            text="This summary describes known app behavior; it does not certify the app as vulnerability-free.",
+            font=ctk.CTkFont(size=10),
+            text_color="#94A3B8",
+            wraplength=850,
+            justify="left",
+        ).pack(anchor="w", padx=16, pady=(8, 14))
+
+    def _render_windows_security_overview(self) -> None:
+        self._security_view = SecurityOverviewView(
+            self.content,
+            on_refresh=self._refresh_windows_security_status,
+        )
+        self._security_view.pack(fill="x", padx=10, pady=6)
+        self._refresh_windows_security_status()
+
+    def _refresh_windows_security_status(self) -> None:
+        view = self._security_view
+        if view is None or self.active_tab != "About":
+            return
+        view.set_checking()
+
+        def worker() -> None:
+            status = collect_windows_security_status()
+            self.after(0, lambda: self._show_windows_security_status(view, status))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _show_windows_security_status(
+        self,
+        view: SecurityOverviewView,
+        status: WindowsSecurityStatus,
+    ) -> None:
+        if self._security_view is view and self.active_tab == "About" and view.winfo_exists():
+            view.set_result(status)
 
     def _render_motherboard_section(
         self,
@@ -1814,6 +1948,10 @@ class HardwareApp(ctk.CTk):
                 wraplength=500,
             ).pack(anchor="w")
 
+        self._render_app_overview()
+        self._render_app_security_notes()
+        self._render_windows_security_overview()
+
         bio_card = ctk.CTkFrame(
             self.content,
             fg_color="#141820",
@@ -1943,7 +2081,7 @@ class HardwareApp(ctk.CTk):
     def render_tab(self) -> None:
         self._clear_content()
         ov = self.data.get("overview", {})
-        if not ov and self.active_tab != "Updates":
+        if not ov and self.active_tab not in ("Updates", "About"):
             return
 
         tab_meta = {
