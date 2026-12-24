@@ -15,7 +15,7 @@ from urllib.parse import quote, unquote, urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.2"
 REPOSITORY_OWNER = "MoniruzzamanTamim"
 REPOSITORY_NAME = "pcinformation"
 ASSET_NAME = "CPUZX-PY.exe"
