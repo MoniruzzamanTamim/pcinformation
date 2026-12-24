@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+import sys
 import threading
 import webbrowser
 import customtkinter as ctk
@@ -10,6 +12,16 @@ from collectors import collect_system_info, format_uptime
 from ui.dashboard import DashboardView
 from ui.network import NetworkView
 from ui.top_bar import TopTelemetryBar
+from ui.update_view import UpdateView
+from ui.updater import (
+    ReleaseInfo,
+    UpdateError,
+    download_release_asset,
+    fetch_latest_release,
+    is_newer_version,
+    launch_update,
+    read_update_failure,
+)
 
 ctk.set_appearance_mode("dark")
 
@@ -25,11 +37,22 @@ class HardwareApp(ctk.CTk):
         self.data: dict = {}
         self.active_tab = "RAM"
         self.nav_buttons: dict[str, ctk.CTkButton] = {}
+        self._latest_release: ReleaseInfo | None = None
+        self._update_checking = False
+        self._update_installing = False
+        self._update_view: UpdateView | None = None
+        self._startup_update_failure = (
+            read_update_failure(Path(sys.executable))
+            if getattr(sys, "frozen", False)
+            else None
+        )
+        self._update_error = self._startup_update_failure
 
         self._build_layout()
         self._bind_mousewheel()
         self.refresh_data()
         self._schedule_uptime_tick()
+        self.after(1200, self.check_for_updates)
 
     def _build_layout(self) -> None:
         self.grid_rowconfigure(0, weight=1)
@@ -48,6 +71,7 @@ class HardwareApp(ctk.CTk):
             on_reset_view=self._reset_window_geometry,
             on_refresh=self.refresh_data,
             on_toggle_theme=self._toggle_theme,
+            on_updates=lambda: self.switch_tab("Updates"),
         )
         self.top_bar.grid(row=0, column=0, sticky="ew")
 
@@ -85,6 +109,7 @@ class HardwareApp(ctk.CTk):
             ("Storage", "⛁"),
             ("Storage Health", "♥"),
             ("Motherboard & BIOS", "⚙"),
+            ("Updates", "⇧"),
             ("About", "ⓘ"),
         ]
         for name, icon in menu_items:
@@ -209,6 +234,116 @@ class HardwareApp(ctk.CTk):
         self.status_label.configure(text="Updated")
         self.render_tab()
 
+    def check_for_updates(self) -> None:
+        if self._update_checking or self._update_installing:
+            return
+        self._update_checking = True
+        self._update_error = None
+        self._sync_update_view()
+
+        def worker() -> None:
+            try:
+                release = fetch_latest_release()
+            except UpdateError as exc:
+                self.after(0, lambda message=str(exc): self._on_update_check_failed(message))
+            else:
+                self.after(0, lambda result=release: self._on_update_check_complete(result))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_update_check_complete(self, release: ReleaseInfo) -> None:
+        self._update_checking = False
+        self._latest_release = release
+        self._update_error = self._startup_update_failure
+        available = is_newer_version(release.version)
+        self.top_bar.set_update_available(available)
+        self._sync_update_view()
+
+    def _on_update_check_failed(self, message: str) -> None:
+        self._update_checking = False
+        self._update_error = message
+        self._sync_update_view()
+
+    def _render_updates_section(self) -> None:
+        self._update_view = UpdateView(
+            self.content,
+            on_check=self.check_for_updates,
+            on_install=self.install_update,
+            on_open_release=self.open_release_page,
+            is_frozen=getattr(sys, "frozen", False),
+        )
+        self._update_view.pack(fill="x", expand=True)
+        self._sync_update_view()
+
+    def _sync_update_view(self) -> None:
+        view = self._update_view
+        if view is None or not view.winfo_exists():
+            return
+        if self._update_checking:
+            view.set_checking()
+        elif self._latest_release is not None:
+            if self._update_installing:
+                view.set_installing(self._latest_release)
+            else:
+                view.set_release(self._latest_release, error=self._update_error)
+        elif self._update_error:
+            view.set_error(self._update_error)
+        else:
+            view.set_idle()
+
+    def open_release_page(self) -> None:
+        url = (
+            self._latest_release.page_url
+            if self._latest_release is not None
+            else "https://github.com/MoniruzzamanTamim/pcinformation/releases/latest"
+        )
+        webbrowser.open(url)
+
+    def install_update(self) -> None:
+        release = self._latest_release
+        if release is None or not is_newer_version(release.version):
+            self._update_error = "Check for a newer release before installing."
+            self._sync_update_view()
+            return
+        if not getattr(sys, "frozen", False):
+            self._update_error = "Run the packaged CPUZX-PY.exe to install updates."
+            self._sync_update_view()
+            return
+
+        self._update_installing = True
+        self._update_error = None
+        self._sync_update_view()
+        executable = Path(sys.executable).resolve()
+        staged_executable = executable.with_name("CPUZX-PY.update.exe")
+
+        def worker() -> None:
+            try:
+                staged = download_release_asset(release, staged_executable)
+                launch_update(staged, executable, os.getpid())
+            except UpdateError as exc:
+                self.after(0, lambda message=str(exc): self._on_update_install_failed(message))
+            else:
+                self.after(0, self._on_update_ready_to_restart)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_update_install_failed(self, message: str) -> None:
+        self._update_installing = False
+        self._update_error = message
+        self._sync_update_view()
+
+    def _on_update_ready_to_restart(self) -> None:
+        if (
+            self._update_view is not None
+            and self._update_view.winfo_exists()
+            and self._latest_release is not None
+        ):
+            self._update_view.set_installing(self._latest_release)
+            self._update_view.status_label.configure(
+                text="Update verified. Restarting the app..."
+            )
+        self.after(1000, self.destroy)
+
     def _schedule_uptime_tick(self) -> None:
         if self.data.get("overview"):
             self.data["overview"]["uptime"] = format_uptime()
@@ -225,6 +360,7 @@ class HardwareApp(ctk.CTk):
         self.top_bar.set_theme_icon(to_dark)
 
     def _clear_content(self) -> None:
+        self._update_view = None
         for widget in self.content.winfo_children():
             widget.destroy()
 
@@ -1807,7 +1943,7 @@ class HardwareApp(ctk.CTk):
     def render_tab(self) -> None:
         self._clear_content()
         ov = self.data.get("overview", {})
-        if not ov:
+        if not ov and self.active_tab != "Updates":
             return
 
         tab_meta = {
@@ -1819,6 +1955,7 @@ class HardwareApp(ctk.CTk):
             "Storage": ("⛁", "#34D399", "Storage Information"),
             "Storage Health": ("♥", "#22C55E", "Storage Health"),
             "Motherboard & BIOS": ("⚙", "#FBBF24", "Motherboard Information"),
+            "Updates": ("⇧", "#4ADE80", "Software Updates"),
             "About": ("ⓘ", "#38BDF8", "About the Developer"),
         }
         icon, color, title_text = tab_meta.get(self.active_tab, ("▤", "#22D3EE", self.active_tab))
@@ -1854,6 +1991,8 @@ class HardwareApp(ctk.CTk):
             )
         elif self.active_tab == "About":
             self._render_about_section()
+        elif self.active_tab == "Updates":
+            self._render_updates_section()
         elif self.active_tab == "Motherboard & BIOS":
             self._render_motherboard_section(
                 self.data.get("motherboard", {}),

@@ -13,6 +13,7 @@ class TopTelemetryBar(ctk.CTkFrame):
         on_reset_view: Callable[[], None],
         on_refresh: Callable[[], None],
         on_toggle_theme: Callable[[], None],
+        on_updates: Callable[[], None],
     ) -> None:
         super().__init__(
             master,
@@ -42,6 +43,21 @@ class TopTelemetryBar(ctk.CTkFrame):
         actions = ctk.CTkFrame(self, fg_color="transparent")
         actions.pack(side="right", padx=(6, 12))
 
+        self.btn_update = ctk.CTkButton(
+            actions,
+            text="Update",
+            width=70,
+            height=34,
+            corner_radius=6,
+            fg_color="#151B26",
+            hover_color="#242E42",
+            border_width=1,
+            border_color="#263248",
+            text_color="#94A3B8",
+            font=ctk.CTkFont(size=12, weight="bold"),
+            command=on_updates,
+        )
+        self.btn_update.pack(side="left", padx=3)
         self.btn_info = self._make_icon_btn(actions, "ⓘ", "#38BDF8", on_info)
         self.btn_tools = self._make_icon_btn(actions, "🛠", "#A78BFA", on_settings)
         self.btn_reset = self._make_icon_btn(actions, "⤢", "#34D399", on_reset_view)
@@ -115,3 +131,9 @@ class TopTelemetryBar(ctk.CTkFrame):
 
     def set_theme_icon(self, is_dark: bool) -> None:
         self.btn_theme.configure(text="☀" if is_dark else "🌙")
+
+    def set_update_available(self, available: bool) -> None:
+        self.btn_update.configure(
+            text="Update!" if available else "Update",
+            text_color="#4ADE80" if available else "#94A3B8",
+        )
